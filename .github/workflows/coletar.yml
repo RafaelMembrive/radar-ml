@@ -1,0 +1,112 @@
+# Coleta diária dos mais vendidos do Mercado Livre e publicação do painel no GitHub Pages.
+name: Coletar mais vendidos
+
+on:
+  schedule:
+    - cron: "23 9 * * *" # todo dia às 06:23 de Brasília (09:23 UTC)
+  workflow_dispatch: # botão "Run workflow" na aba Actions
+
+permissions:
+  contents: write # salvar o histórico no repositório
+  pages: write # publicar o painel
+  id-token: write
+
+concurrency:
+  group: radar-ml
+  cancel-in-progress: false
+
+jobs:
+  coletar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Conferir segredos antes de usar o token
+        env:
+          ML_CLIENT_ID: ${{ secrets.ML_CLIENT_ID }}
+          ML_CLIENT_SECRET: ${{ secrets.ML_CLIENT_SECRET }}
+          ML_REFRESH_TOKEN: ${{ secrets.ML_REFRESH_TOKEN }}
+          GH_TOKEN: ${{ secrets.GH_PAT }}
+        run: |
+          falta=""
+          [ -z "$ML_CLIENT_ID" ] && falta="$falta ML_CLIENT_ID"
+          [ -z "$ML_CLIENT_SECRET" ] && falta="$falta ML_CLIENT_SECRET"
+          [ -z "$ML_REFRESH_TOKEN" ] && falta="$falta ML_REFRESH_TOKEN"
+          [ -z "$GH_TOKEN" ] && falta="$falta GH_PAT"
+          if [ -n "$falta" ]; then
+            echo "::error::Faltam segredos:$falta. Veja o passo 4 do README."
+            exit 1
+          fi
+          # O refresh token do Mercado Livre só vale uma vez. Antes de gastá-lo,
+          # confere se o GH_PAT consegue gravar o próximo.
+          if ! gh secret list --repo "$GITHUB_REPOSITORY" > /dev/null; then
+            echo "::error::O GH_PAT não tem acesso aos segredos deste repositório (ou venceu). Veja o passo 4 do README."
+            exit 1
+          fi
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      - name: Coletar no Mercado Livre
+        env:
+          ML_CLIENT_ID: ${{ secrets.ML_CLIENT_ID }}
+          ML_CLIENT_SECRET: ${{ secrets.ML_CLIENT_SECRET }}
+          ML_REFRESH_TOKEN: ${{ secrets.ML_REFRESH_TOKEN }}
+          NOVO_TOKEN_ARQUIVO: ${{ runner.temp }}/novo_refresh_token
+        run: python -m coletor.coletar
+
+      - name: Guardar o novo refresh token
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GH_PAT }}
+          ARQUIVO: ${{ runner.temp }}/novo_refresh_token
+        run: |
+          if [ -s "$ARQUIVO" ]; then
+            gh secret set ML_REFRESH_TOKEN --repo "$GITHUB_REPOSITORY" < "$ARQUIVO"
+            rm -f "$ARQUIVO"
+            echo "Novo refresh token guardado."
+          else
+            echo "Nenhum token novo para guardar."
+          fi
+
+      - name: Salvar o histórico no repositório
+        if: always()
+        run: |
+          git config user.name "radar-ml"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add dados
+          if git diff --cached --quiet; then
+            echo "Sem dados novos."
+          else
+            git commit -m "Coleta $(date -u +%F)"
+            git pull --rebase --autostash
+            git push
+          fi
+
+      - name: Montar o painel
+        if: always()
+        run: python -m coletor.agregar --saida _site
+
+      - uses: actions/configure-pages@v5
+        if: always()
+
+      - uses: actions/upload-pages-artifact@v3
+        if: always()
+        with:
+          path: _site
+
+  publicar:
+    needs: coletar
+    if: always() && needs.coletar.result != 'cancelled'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4

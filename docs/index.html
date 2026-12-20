@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex">
+  <title>Radar ML · mais vendidos do Mercado Livre</title>
+  <link rel="stylesheet" href="estilo.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body class="viz-root">
+  <div class="pagina">
+    <header class="topo">
+      <h1>Radar ML</h1>
+      <p class="sub" id="sub">Mais vendidos do Mercado Livre Brasil</p>
+    </header>
+
+    <p class="faixa demo" id="demo" hidden>Prévia com dados fictícios: nomes, posições e buscas foram inventados para mostrar como o painel fica.</p>
+
+    <section class="filtros" aria-label="Filtros">
+      <div class="combo">
+        <label for="busca">Categoria</label>
+        <div class="campo">
+          <input id="busca" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false"
+                 aria-controls="sugestoes" placeholder="Buscar categoria" autocomplete="off" spellcheck="false">
+          <button id="limpar" class="limpar" type="button" aria-label="Voltar para todas as categorias" hidden>×</button>
+        </div>
+        <ul id="sugestoes" role="listbox" aria-label="Categorias" hidden></ul>
+      </div>
+      <div class="periodo" id="periodo" role="group" aria-label="Período">
+        <button type="button" data-p="7" aria-pressed="false">7 dias</button>
+        <button type="button" data-p="30" aria-pressed="true">30 dias</button>
+        <button type="button" data-p="90" aria-pressed="false">90 dias</button>
+      </div>
+    </section>
+
+    <p class="faixa aviso" id="aviso" role="status" hidden></p>
+
+    <main id="conteudo" aria-live="polite">
+      <p class="carregando">Carregando…</p>
+    </main>
+
+    <footer class="rodape">
+      <h2>Como ler</h2>
+      <p><strong>Força no ranking</strong> vai de 0 a 100: 100 é o 1º lugar em todos os dias do período, 5 é o 20º lugar todo dia e 0 é fora do top 20. Ela mede a posição entre os mais vendidos, não a quantidade vendida.</p>
+      <p><strong>Subindo e em queda</strong> comparam o período escolhido com o período anterior de mesmo tamanho. “Saiu do top 20” é o sinal mais forte de queda.</p>
+      <p><strong>Época</strong> mostra em que meses cada produto ou busca ficou forte. Com menos de 12 meses de coleta, use o link do Google Trends de cada item, que traz 5 anos de histórico das buscas no Google.</p>
+      <p>Fonte: API oficial do Mercado Livre. Mais vendidos: top 20 de cada categoria, todo dia. Buscas em alta: lista semanal de 50 termos. Tudo aqui é estimativa para apoiar a sua decisão, não previsão.</p>
+    </footer>
+  </div>
+</body>
+</html>
